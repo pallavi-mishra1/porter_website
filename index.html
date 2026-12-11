@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porter cloth delivery robot</title>
+<meta name="claude:search" content="Project website for Porter, a LeKiwi mobile robot with an SO-101 arm that picks up a cloth with a learned ACT policy, localizes with a particle filter and ArUco wall tags, and delivers the cloth to a person wearing a tag. It covers the problem, system block diagram, training data, methods, real-robot results with plots, demo videos and conclusions. Deep violet bands with white figure plates; a robotics course final project page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#120a18);--ink:light-dark(#25212b,#ece6f2);--mute:light-dark(#5d5566,#b3a8bf);
+--vio:#57068c;--vio2:light-dark(#57068c,#c79bea);--tint:light-dark(#f4eff8,#1d1127);--line:light-dark(#e2d8ea,#33233f);
+--acc:#e4572e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,Arial,sans-serif;overflow-x:clip}
+img,video{max-width:100%;height:auto;display:block}
+h1,h2,h3{font-family:"Inter Tight",Arial,sans-serif;line-height:1.08;margin:0}
+h2{font-size:clamp(28px,4vw,42px);color:var(--vio2);margin-bottom:12px}
+h3{font-size:20px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--vio2)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.tint{background:var(--tint)}
+.lede{font-size:18px;color:var(--mute)}
+.kick{font-weight:600;color:var(--vio2);margin-bottom:8px;font-size:15px}
+.plate{background:#fff;border-radius:10px;padding:10px;border:1px solid var(--line)}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.side{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(20px,4vw,44px);align-items:center}
+@media(max-width:860px){.two,.side{grid-template-columns:minmax(0,1fr)}}
+
+nav{position:sticky;top:0;z-index:5;background:var(--vio);color:#fff}
+nav .in{display:flex;gap:4px 16px;align-items:center;flex-wrap:wrap;padding:6px max(5vw,16px)}
+nav b{font-family:"Inter Tight",Arial,sans-serif;font-size:18px;letter-spacing:.02em;margin-right:auto}
+nav .scroll{display:flex;gap:2px;overflow-x:auto}
+nav a{color:#fff;text-decoration:none;padding:11px 9px;border-radius:6px;font-size:15px;white-space:nowrap}
+nav a:hover{background:#ffffff22}
+@media(max-width:760px){nav{position:static}nav b{width:100%;padding-top:6px}}
+
+.hero{background:var(--vio);color:#fff}
+.hero .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(56px,9vw,104px);letter-spacing:.04em;line-height:.95}
+.hero .sub{font-family:"Inter Tight",Arial,sans-serif;font-size:clamp(24px,3vw,34px);font-weight:600;margin:12px 0 6px}
+.hero .sub2{font-size:18px;color:#e6d6f3;margin-bottom:22px}
+.hero .meta{font-size:16px;color:#e6d6f3;margin:0}
+.hero .meta b{color:#fff}
+.hero figure img{border-radius:12px;box-shadow:0 18px 40px #0006}
+.hero figcaption{color:#e6d6f3}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:clamp(28px,4vw,48px);padding-top:22px;border-top:1px solid #ffffff33}
+.kpis b{display:block;font-family:"Inter Tight",Arial,sans-serif;font-size:clamp(32px,4.4vw,48px);line-height:1}
+.kpis span{font-size:15px;color:#e6d6f3}
+@media(max-width:860px){.hero .grid{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.io{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr) 34px minmax(0,1fr);gap:10px;align-items:center;margin:24px 0}
+.io .col{display:grid;gap:10px}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.box b{display:block;color:var(--vio2);font-size:15px}
+.box span{font-size:15px;color:var(--mute)}
+.box.main{background:var(--vio);color:#fff;border-color:var(--vio);text-align:center;padding:24px 16px}
+.box.main b{color:#fff;font-family:"Inter Tight",Arial,sans-serif;font-size:28px;letter-spacing:.05em}
+.box.main span{color:#e6d6f3}
+.arr{font-size:26px;color:var(--vio2);text-align:center;font-weight:700}
+.assume{font-size:15px;color:var(--mute)}
+.assume b{color:var(--ink)}
+@media(max-width:860px){.io{grid-template-columns:minmax(0,1fr)}.arr{transform:rotate(90deg)}}
+
+.bdwrap{overflow-x:auto;margin-top:22px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}
+.bdsvg{display:block;width:100%;min-width:820px;height:auto}
+.bdsvg .bd{fill:var(--tint);stroke:var(--line)}.bdsvg .bv{fill:var(--vio);stroke:var(--vio)}
+.bdsvg text{font-family:Inter,Arial,sans-serif}
+.bdsvg .tb{fill:var(--vio2);font-size:14px;font-weight:600}.bdsvg .tw{fill:#fff;font-size:14px;font-weight:600}
+.bdsvg .ts{font-weight:400;font-size:13px}
+.bdsvg .th{fill:var(--mute);font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.bdsvg .tl2{fill:var(--mute);font-size:12.5px}
+.bdsvg .ed{fill:none;stroke:var(--vio2);stroke-width:1.8}.bdsvg .ahp{fill:var(--vio2)}
+.stats{display:flex;gap:22px 48px;flex-wrap:wrap;margin:16px 0 24px}
+.stats b{display:block;font-family:"Inter Tight",Arial,sans-serif;font-size:clamp(38px,5vw,56px);color:var(--vio2);line-height:1}
+.stats span{font-size:15px;color:var(--mute)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.pair img{border-radius:10px}
+ul.clean{padding-left:20px;margin:0 0 12px}ul.clean li{margin-bottom:6px}
+
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0 18px;counter-reset:s}
+.step{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;position:relative}
+.step .n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--vio);color:#fff;font-weight:700;font-size:14px;margin-bottom:8px}
+.step h3{font-size:18px}
+.step p{font-size:15px;color:var(--mute);margin:0}
+@media(max-width:860px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.steps{grid-template-columns:minmax(0,1fr)}}
+
+.pf{display:grid;gap:12px}
+.pf .box b{font-size:17px}
+.note{font-size:15px;color:var(--mute);background:var(--tint);padding:12px 16px;border-radius:10px;max-width:68ch}
+.tint .note{background:var(--bg)}
+
+.modes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin:22px 0}
+@media(max-width:760px){.modes{grid-template-columns:minmax(0,1fr)}}
+.mode{border-radius:12px;padding:18px;border:1px solid var(--line);background:var(--bg)}
+.mode code{background:var(--tint);padding:2px 7px;border-radius:5px;font-size:15px}
+.people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:8px}
+.person{text-align:center;font-size:15px}
+.person img{width:88px;margin:0 auto 8px;border-radius:4px;border:6px solid #fff;box-shadow:0 0 0 1px var(--line);image-rendering:pixelated}
+.person b{display:block}
+.person span{color:var(--mute);font-size:14px}
+.chain{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;font-size:15px}
+.chain span{background:var(--vio);color:#fff;border-radius:99px;padding:6px 14px;font-weight:600}
+.chain span.off{background:var(--tint);color:var(--mute);text-decoration:line-through}
+.chain i{font-style:normal;color:var(--mute);font-size:14px}
+
+.res{padding-block:clamp(28px,4vw,48px);border-top:1px solid var(--line)}
+.res:first-of-type{border-top:0}
+.res .big{font-family:"Inter Tight",Arial,sans-serif;font-size:clamp(56px,8vw,84px);color:var(--vio2);line-height:1;margin:6px 0 4px}
+.res .bl{font-size:16px;font-weight:600;margin-bottom:12px}
+.eq{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:19px;background:var(--tint);border-radius:10px;padding:12px 16px;margin:14px 0;overflow-x:auto;white-space:nowrap}
+.eq sub{font-size:.7em}
+.facts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.facts span{background:var(--tint);border-radius:99px;padding:5px 12px;font-size:14px}
+
+.vids{display:grid;gap:clamp(28px,4vw,48px)}
+.vid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+.vid video{width:100%;border-radius:12px;background:#000;aspect-ratio:16/9}
+.vid .tag{display:inline-block;background:var(--vio);color:#fff;border-radius:99px;padding:4px 12px;font-size:14px;font-weight:600;margin-bottom:10px}
+.tl{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}
+.tl li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;font-size:15px}
+.tl li b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--tint);color:var(--vio2);font-size:13px}
+@media(max-width:860px){.vid{grid-template-columns:minmax(0,1fr)}}
+
+.concl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
+.concl div{background:#ffffff14;border-radius:12px;padding:18px}
+.concl h3{font-size:19px;margin-bottom:8px}
+.concl p{font-size:15.5px;color:#eadff4;margin:0}
+@media(max-width:960px){.concl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.concl{grid-template-columns:minmax(0,1fr)}}
+.dark{background:var(--vio);color:#fff}.dark h2{color:#fff}
+
+.refs{display:grid;gap:12px;max-width:90ch}
+.refs p{max-width:none;background:var(--tint);padding:14px 18px;border-radius:10px;margin:0;font-size:15.5px}
+footer{background:var(--vio);color:#efe4f8;font-size:14.5px}
+footer p{max-width:none}
+</style>
+</head>
+<body>
+
+<nav aria-label="Sections">
+  <div class="in">
+    <b>PORTER</b>
+    <div class="scroll">
+      <a href="#mission">Mission</a><a href="#system">System</a><a href="#data">Data</a><a href="#act">Grasping</a><a href="#localization">Localization</a><a href="#delivery">Delivery</a><a href="#results">Results</a><a href="#demos">Videos</a><a href="#conclusions">Conclusions</a><a href="#references">References</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero band">
+  <div class="in">
+    <div class="grid">
+      <div>
+        <div class="kick" style="color:#e2c9f5">ROB-GY 6003 · Foundations of Robotics · NYU Tandon</div>
+        <h1>PORTER</h1>
+        <div class="sub">Person-directed cloth delivery</div>
+        <div class="sub2">Particle filter localization and ACT grasping on a LeKiwi mobile manipulator</div>
+        <p class="meta"><b>Pallavi Mishra, Pranav Lavande, Shengxiang Jia</b></p>
+        <p class="meta">December 11, 2026</p>
+      </div>
+      <figure>
+        <img src="img/setup.jpg" alt="Classroom test area seen from above: the small LeKiwi robot in the middle of a carpeted floor, with large black-and-white ArUco wall tags taped around the room." width="1600" height="1200">
+        <figcaption>Porter in the classroom test setup, surrounded by the ArUco wall tags it uses to localize.</figcaption>
+      </figure>
+    </div>
+    <div class="kpis">
+      <div><b>85%</b><span>cloth grasp success, 17 of 20 trials</span></div>
+      <div><b>9.3 cm</b><span>mean localization error on the real robot</span></div>
+      <div><b>90%</b><span>end-to-end task success, 9 of 10 runs</span></div>
+      <div><b>100</b><span>teleoperated demonstrations to train ACT</span></div>
+    </div>
+  </div>
+</header>
+
+<section id="mission" class="band">
+  <div class="in">
+    <div class="kick">Motivation and problem definition</div>
+    <h2>Porter’s delivery mission: bring a cloth to a specified person</h2>
+    <p class="lede">Imagine asking a robot to bring a cloth to someone in a lab. The cloth starts at a known spot, but the person could be somewhere different each time.</p>
+    <p>In our setup, Porter starts from a variable pose and receives a command naming one of three recipients. It picks up the cloth near wall tag 2, finds the person, hands over the cloth, and parks facing wall tag 4.</p>
+    <div class="io">
+      <div class="col">
+        <div class="box"><b>Command</b><span>One of three recipients, with optional fallback</span></div>
+        <div class="box"><b>Cloth</b><span>Placed within reach at the pickup station</span></div>
+        <div class="box"><b>Known landmarks</b><span>Pickup near wall tag 2 · parking near wall tag 4</span></div>
+      </div>
+      <div class="arr" aria-hidden="true">→</div>
+      <div class="box main"><b>PORTER</b><span>LeKiwi omnidirectional base with an SO-101 arm and gripper</span></div>
+      <div class="arr" aria-hidden="true">→</div>
+      <div class="box"><b>Physical outcome</b><span>Pick up, hand over, and park</span></div>
+    </div>
+    <p class="assume"><b>Assumptions:</b> an open classroom path, and a cloth within reach at the pickup station.</p>
+  </div>
+</section>
+
+<section id="system" class="band tint">
+  <div class="in">
+    <div class="kick">Method</div>
+    <h2>System block diagram</h2>
+    <p class="lede">Wall tags correct the base localization. Wearable tags guide the approach to the recipient.</p>
+    <div class="bdwrap"><svg class="bdsvg" viewBox="34 162 930 306" role="img" aria-label="System block diagram. Sensor inputs: wheel encoders give odometry to the particle filter; the front RGB camera feeds ArUco detection, which sends fixed wall tags to the particle filter and the wearable tag ID, range and bearing to the ROS 2 task manager. The particle filter sends the map pose and the delivery request also goes to the task manager. The task manager sends start grasp to the ACT grasp routine and receives the grasp result; front and wrist RGB and the arm joint state feed ACT. The task manager outputs wheel velocity and, for the programmed handover, arm and gripper position targets; ACT also outputs arm and gripper position targets."><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahp"/></marker></defs><text class="th" x="44" y="180">Sensor inputs</text><text class="th" x="262" y="180">Perception &amp; estimation</text><text class="th" x="557" y="180">Task &amp; motion control</text><text class="th" x="845" y="180">Actuation</text><path class="ed" d="M201,228 H259" marker-end="url(#ah)"/><path class="ed" d="M201,309 H259" marker-end="url(#ah)"/><path class="ed" d="M346,282 V253" marker-end="url(#ah)"/><path class="ed" d="M432,228 H516 V290 H554" marker-end="url(#ah)"/><path class="ed" d="M432,319 H554" marker-end="url(#ah)"/><path class="ed" d="M665,243 V268" marker-end="url(#ah)"/><path class="ed" d="M201,433 H554" marker-end="url(#ah)"/><path class="ed" d="M580,340 V402" marker-end="url(#ah)"/><path class="ed" d="M751,404 V343" marker-end="url(#ah)"/><path class="ed" d="M773,306 H842" marker-end="url(#ah)"/><path class="ed" d="M773,331 H808 V381 H901 V402" marker-end="url(#ah)"/><path class="ed" d="M773,433 H842" marker-end="url(#ah)"/><rect class="bd" x="44" y="207" width="156" height="41" rx="8"/><text class="tb" x="122.0" y="232.5" text-anchor="middle">Wheel encoders</text><rect class="bd" x="44" y="284" width="156" height="50" rx="8"/><text class="tb" x="122.0" y="314.0" text-anchor="middle">Front RGB camera</text><rect class="bd" x="44" y="406" width="156" height="54" rx="8"/><text class="tb" x="122.0" y="429.5" text-anchor="middle">Front + wrist RGB</text><text class="tb ts" x="122.0" y="446.5" text-anchor="middle">Arm joint state</text><rect class="bd" x="262" y="205" width="169" height="45" rx="8"/><text class="tb" x="346.5" y="232.5" text-anchor="middle">Particle filter</text><rect class="bd" x="262" y="282" width="169" height="54" rx="8"/><text class="tb" x="346.5" y="314.0" text-anchor="middle">ArUco detection</text><rect class="bd" x="557" y="201" width="216" height="42" rx="8"/><text class="tb" x="665.0" y="227.0" text-anchor="middle">Delivery request</text><rect class="bd bv" x="557" y="271" width="216" height="68" rx="8"/><text class="tw" x="665.0" y="301.5" text-anchor="middle">ROS 2 task manager</text><text class="tw ts" x="665.0" y="318.5" text-anchor="middle">Navigation and handover</text><rect class="bd bv" x="557" y="405" width="216" height="56" rx="8"/><text class="tw" x="665.0" y="429.5" text-anchor="middle">ACT grasp routine</text><text class="tw ts" x="665.0" y="446.5" text-anchor="middle">Pickup and grasp check</text><rect class="bd" x="845" y="282" width="109" height="47" rx="8"/><text class="tb" x="899.5" y="310.5" text-anchor="middle">Wheel velocity</text><rect class="bd" x="845" y="405" width="109" height="56" rx="8"/><text class="tb" x="899.5" y="429.5" text-anchor="middle">Arm + gripper</text><text class="tb ts" x="899.5" y="446.5" text-anchor="middle">position targets</text><text class="tl2" x="231" y="220" text-anchor="middle" style="font-size:11.5px">Odometry</text><text class="tl2" x="354" y="272" text-anchor="start">Fixed wall tags</text><text class="tl2" x="474" y="221" text-anchor="middle">Map pose</text><text class="tl2" x="493" y="338" text-anchor="middle">Wearable tag</text><text class="tl2" x="493" y="354" text-anchor="middle">ID, range, bearing</text><text class="tl2" x="588" y="376" text-anchor="start">Start grasp</text><text class="tl2" x="743" y="394" text-anchor="end">Grasp result</text><text class="tl2" x="814" y="373" text-anchor="start">Programmed handover</text></svg></div>
+    <p style="margin-top:22px">The wheel encoders give odometry, and the front camera detects two types of ArUco tags. Fixed wall tags help the particle filter estimate Porter’s position and heading in the classroom. Wearable tags give the task manager a recipient ID, range and bearing.</p>
+    <p>The task manager uses these inputs to command the base. At the pickup station it starts the ACT grasp routine, which takes the front and wrist camera images and the current arm state, and sends position targets to the arm and gripper. The routine reports whether the grasp succeeded. After pickup, the task manager coordinates the approach, the programmed handover, and parking.</p>
+  </div>
+</section>
+
+<section id="data" class="band">
+  <div class="in two">
+    <div>
+      <div class="kick">Data</div>
+      <h2>Teleoperated cloth-grasp demonstrations</h2>
+      <div class="stats">
+        <div><b>100</b><span>teleoperated episodes</span></div>
+        <div><b>42,651</b><span>recorded frames</span></div>
+        <div><b>30 Hz</b><span>nominal recording rate</span></div>
+      </div>
+      <p>We collected 100 demonstrations by teleoperating Porter’s SO-101 arm with a leader arm. Each demonstration runs from rest, through the grasp and lift, to the carry pose.</p>
+      <h3>Recorded signals</h3>
+      <ul class="clean">
+        <li>Front and wrist RGB images at 640 × 480</li>
+        <li>Five arm joints and the gripper position</li>
+      </ul>
+    </div>
+    <div>
+      <div class="pair">
+        <figure><img src="img/wrist_held.jpg" alt="Wrist camera view filled by a fluffy brown-and-white cloth held in the gripper." width="640" height="480"><figcaption>Cloth held</figcaption></figure>
+        <figure><img src="img/wrist_empty.jpg" alt="Wrist camera view of the ceiling and a cabinet, with no cloth in the gripper." width="640" height="480"><figcaption>Empty gripper</figcaption></figure>
+      </div>
+      <p class="note" style="margin-top:14px">These two wrist-camera images show what holding the cloth and having an empty gripper look like. The same wrist view is used to verify grasps.</p>
+    </div>
+  </div>
+</section>
+
+<section id="act" class="band tint">
+  <div class="in">
+    <div class="kick">Method</div>
+    <h2>ACT [1] controls the cloth pickup</h2>
+    <p class="lede">The base holds still at the fixed pickup pose while the policy drives the arm.</p>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><h3>Current observation</h3><p>2 RGB views (front and wrist) + the arm state.</p></div>
+      <div class="step"><span class="n">2</span><h3>ACT policy</h3><p>Trained for 50,000 steps. Predicts a 100-action chunk, with 6 targets per action.</p></div>
+      <div class="step"><span class="n">3</span><h3>Execute</h3><p>Send one action per control tick, then request the next chunk.</p></div>
+      <div class="step"><span class="n">4</span><h3>Verify the grasp</h3><p>Check the wrist view in the carry pose. Retry a missed grasp before delivery.</p></div>
+    </div>
+    <p>We adapted Action Chunking with Transformers (ACT), introduced by Zhao et al. [1], to a single arm on a mobile base. Each inference predicts 100 actions, and each action specifies five joint targets and one gripper target.</p>
+    <p>We send one action per control tick. If the chunk runs out while the grasp is still in progress, the policy takes a fresh observation and predicts another chunk. Once the arm reaches the carry pose, a separate wrist-camera check verifies that the cloth is held; if it detects a miss, Porter can retry.</p>
+  </div>
+</section>
+
+<section id="localization" class="band">
+  <div class="in side">
+    <figure class="plate"><img src="img/frames.png" alt="Top view of the map frame: wall tag 2 at the origin, wall tags 1, 4 and 7 around it, the robot's base and camera frames, and person 2 with a wearable tag, joined by a dashed ArUco detection line. A box below gives the transform chains for the person approach and the robot pose." width="1600" height="1303"><figcaption style="color:#5d5566">Coordinate frames: map (origin at wall tag 2), base, camera and the wearable tag.</figcaption></figure>
+    <div>
+      <div class="kick">Method</div>
+      <h2>Particle filter localization</h2>
+      <p class="lede">The estimate is the base pose (x, y, θ) in the classroom map frame, whose origin is wall tag 2.</p>
+      <div class="pf">
+        <div class="box"><b>Predict</b><span>Wheel odometry moves the particles.</span></div>
+        <div class="box"><b>Correct</b><span>Known wall markers reweight the particles according to how well each agrees with the observation.</span></div>
+        <div class="box"><b>Validate before driving</b><span>A visible wall tag checks the estimate and can reseed the filter.</span></div>
+      </div>
+      <p style="margin-top:14px">We use the particle filter from class and add a check before driving: the filter’s estimate is compared with a fresh pose computed from the visible wall tag. If they disagree, Porter resets the filter around the camera estimate and checks again.</p>
+      <p>The fixed relationship between the camera and base frames lets us express a wearable-tag observation relative to the robot for the approach. Wall tag 2 anchors pickup; wall tag 4 anchors parking.</p>
+    </div>
+  </div>
+</section>
+
+<section id="delivery" class="band tint">
+  <div class="in">
+    <div class="kick">Method</div>
+    <h2>Direct and fallback delivery</h2>
+    <p class="lede">Each recipient wears a different ArUco tag. The command decides whether Porter looks for one person only, or tries the others if that person is absent.</p>
+    <div class="people">
+      <div class="person"><img src="img/tag20.png" alt="ArUco tag 20" width="240" height="240"><b>Person 1</b><span>ArUco ID 20</span></div>
+      <div class="person"><img src="img/tag21.png" alt="ArUco tag 21" width="240" height="240"><b>Person 2</b><span>ArUco ID 21</span></div>
+      <div class="person"><img src="img/tag22.png" alt="ArUco tag 22" width="240" height="240"><b>Person 3</b><span>ArUco ID 22</span></div>
+    </div>
+    <div class="modes">
+      <div class="mode"><h3>Direct delivery</h3><p><code>deliver 1</code>, <code>deliver 2</code> or <code>deliver 3</code></p><p style="margin:0">Porter searches for the selected person’s wearable tag. If that person is not found, it returns the cloth to the pickup spot and parks.</p></div>
+      <div class="mode"><h3>Fallback delivery</h3><p><code>deliver x alt</code>, with x equal to 1, 2 or 3</p><p style="margin:0">If person x is absent, Porter tries the next person in cyclic order. If no eligible recipient is found, it returns the cloth and parks.</p></div>
+    </div>
+    <h3>Example: <code style="font-size:17px">deliver 3 alt</code></h3>
+    <div class="chain"><span class="off">Person 3</span><i>if absent →</i><span>Person 1</span><i>if absent →</i><span>Person 2</span></div>
+  </div>
+</section>
+
+<section id="results" class="band">
+  <div class="in">
+    <div class="kick">Experiments and results</div>
+    <h2>Results on the real robot</h2>
+    <p class="lede">We evaluated the learned grasp, the localization and the whole delivery task on the physical robot.</p>
+
+    <div class="res side">
+      <figure class="plate"><img src="img/plot_loss.png" alt="Line plot of ACT training loss on a log scale versus training step, falling steeply from about 10 to below 0.2 by 10k steps and reaching 0.076 at 50k steps." width="1600" height="815"></figure>
+      <div>
+        <h3>ACT training loss</h3>
+        <div class="big">0.076</div><div class="bl">final training loss</div>
+        <div class="facts"><span>100 demonstrations</span><span>50,000 optimizer steps</span></div>
+        <p>Training loss on a log scale. The loss dropped from about 9.67 to 0.076, showing that the policy learned to reproduce the demonstrated actions more closely over training. To see how well it actually picked up the cloth, we ran separate tests on the physical robot.</p>
+      </div>
+    </div>
+
+    <div class="res side">
+      <figure class="plate"><img src="img/plot_grasp.png" alt="Bar chart of ACT policy run time for 20 grasp trials: most held trials take 10 to 13 seconds; missed trials 10, 13 and 14 are orange, with trial 13 hitting the 25-second timeout." width="1600" height="815"></figure>
+      <div>
+        <h3>Cloth grasp success</h3>
+        <div class="big">85%</div><div class="bl">17 holds in 20 trials</div>
+        <div class="eq">S<sub>grasp</sub> = (successful holds / trials) × 100% = 17/20 × 100%</div>
+        <p>Each bar shows how long the ACT policy ran; the colour shows whether the cloth was held or missed. A trial counted as a success when the robot held the cloth in its carry pose. The dashed line marks the 25-second policy timeout.</p>
+      </div>
+    </div>
+
+    <div class="res side">
+      <figure class="plate"><img src="img/plot_epos.png" alt="Map-frame plot of four checkpoints: purple squares are tape-measured positions and orange crosses the particle-filter estimates, with errors of 8.7, 8.7, 17.6 and 2.3 cm." width="1600" height="815"></figure>
+      <div>
+        <h3>Real-robot localization accuracy</h3>
+        <div class="big">9.3 cm</div><div class="bl">mean position error</div>
+        <div class="eq">E<sub>pos</sub> = (1/K) Σ<sub>k=1…K</sub> ‖p̂<sub>k</sub> − p<sub>k</sub>‖, K = 4</div>
+        <div class="facts"><span>Tape-measured checkpoints</span><span>Four stationary positions</span><span>Maximum error 17.6 cm</span></div>
+        <p>We placed Porter at four stationary checkpoints and measured its position with a tape measure. Purple squares are the measured positions; orange crosses are the particle-filter estimates. At each checkpoint we computed the straight-line distance between estimate and measurement, then averaged the four distances.</p>
+      </div>
+    </div>
+
+    <div class="res side">
+      <figure class="plate"><img src="img/plot_check.png" alt="Histogram of 37 camera consistency checks by position difference: accepted checks (purple) are mostly under 5 cm; rejected checks (orange) are mostly over 1 m." width="1600" height="815"></figure>
+      <div>
+        <h3>Camera consistency before driving</h3>
+        <div class="big">24 of 37</div><div class="bl">checks accepted, with the final settings</div>
+        <div class="facts"><span>13 checks rejected</span><span>9 rejections exceeded 1 m</span></div>
+        <p>Before every drive, Porter compares its particle-filter estimate with a fresh pose from the wall tag in view. The x-axis is how far apart the two were; the y-axis counts checks. In purple, 24 checks agreed, with a median difference of just 1 cm, so Porter drove. In orange, 13 were rejected, mostly at start-up, when the filter’s first guess was up to 4.8 m off.</p>
+        <p class="note">A rejection is not a failure: it is a wrong estimate caught before driving. Porter reset the filter and recovered in 12 of those 13 cases.</p>
+      </div>
+    </div>
+
+    <div class="res side">
+      <figure class="plate"><img src="img/plot_e2e.png" alt="Horizontal bar chart of end-to-end runs: delivered and parked 6, delivered but not parked 1, target not found so cloth returned and parked 3." width="1600" height="815"></figure>
+      <div>
+        <h3>End-to-end task outcomes</h3>
+        <div class="big">90%</div><div class="bl">9 successes in 10 trials</div>
+        <div class="eq">S<sub>task</sub> = (successes / trials) × 100% = 9/10 × 100%</div>
+        <p>Success = the cloth was delivered, or correctly returned when the target was absent, and then Porter parked. Six runs delivered and parked, three returned the cloth and parked, and one delivered but failed to park.</p>
+        <p class="note">The one failure was safe: Porter would not drive on a position it could not verify, and the cloth had already been handed to person 2.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="demos" class="band tint">
+  <div class="in">
+    <div class="kick">Video demonstrations</div>
+    <h2>Porter in action</h2>
+    <p class="lede">Real runs on the robot. The videos have no sound unless noted.</p>
+    <div class="vids">
+
+      <div class="vid">
+        <video controls playsinline preload="metadata" poster="img/poster3.jpg" aria-label="Fallback delivery demo video"><source src="media/video3.mp4" type="video/mp4"></video>
+        <div>
+          <span class="tag">Fallback mode · deliver 3 alt</span>
+          <h3>Person 3 is absent, so the cloth goes to Person 1</h3>
+          <p>Porter starts from a random clear pose with the cloth at the pickup station. The command asks for Person 3, but only Person 1 is in the room.</p>
+          <ol class="tl">
+            <li><b>1</b><span><strong>Localize and pick up:</strong> turn to find wall markers, drive to tag 2 and grasp.</span></li>
+            <li><b>2</b><span><strong>Find the recipient:</strong> scan for the wearer’s tag, approach and hand over.</span></li>
+            <li><b>3</b><span><strong>Park:</strong> turn to reacquire landmarks and park facing wall tag 4.</span></li>
+          </ol>
+          <p class="note">Pass criterion: correct fallback handover followed by parking.</p>
+        </div>
+      </div>
+
+      <div class="vid">
+        <video controls playsinline preload="metadata" poster="img/poster4.jpg" aria-label="Direct delivery demo video"><source src="media/video4.mp4" type="video/mp4"></video>
+        <div>
+          <span class="tag">Direct mode · deliver 3</span>
+          <h3>Person 3 is absent, so the cloth is returned</h3>
+          <p>The command asks for Person 3, but only Person 1 is in the room. In direct mode Porter does not try anyone else: after searching, it takes the cloth back to the pickup spot and parks. This is the correct outcome, and counts as a success.</p>
+        </div>
+      </div>
+
+      <div class="vid">
+        <video controls playsinline preload="metadata" poster="img/poster2_frame.jpg" aria-label="Direct delivery to Person 1 demo video"><source src="media/video2.mp4" type="video/mp4"></video>
+        <div>
+          <span class="tag">Direct mode · deliver 1</span>
+          <h3>Grasp, find Person 1, hand over</h3>
+          <p>A direct delivery to Person 1, who holds the box with ArUco tag 20. Porter grasps the cloth at the pickup station with ACT, scans the room for tag 20, approaches the person, and holds the cloth out for the handover.</p>
+        </div>
+      </div>
+
+      <div class="vid">
+        <video controls playsinline preload="metadata" poster="img/poster1.jpg" aria-label="Multi-location grasping video"><source src="media/video1.mp4" type="video/mp4"></video>
+        <div>
+          <span class="tag">ACT grasping · with sound</span>
+          <h3>Multi-location grasping</h3>
+          <p>Four ACT grasps shown side by side, with the cloth placed at a different spot each time. In each one, the policy reaches the cloth, closes the gripper and lifts it into the carry pose, using the front and wrist camera views.</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section id="conclusions" class="band dark">
+  <div class="in">
+    <div class="kick" style="color:#e2c9f5">Takeaways</div>
+    <h2>Conclusions</h2>
+    <div class="concl">
+      <div><h3>Learned grasping</h3><p>ACT trained on 100 demonstrations held the cloth in 17 of 20 trials (85%).</p></div>
+      <div><h3>Localization check</h3><p>The wall-tag check blocked drives when the pose estimates disagreed, rejecting 9 cases with position differences greater than 1 m.</p></div>
+      <div><h3>End-to-end task</h3><p>Porter delivered and parked in 6 runs, and returned the cloth and parked in 3 runs.</p></div>
+      <div><h3>Next steps</h3><p>Improve grasp verification, and keep scanning when a wall tag drops out of view.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="references" class="band">
+  <div class="in">
+    <h2>References</h2>
+    <div class="refs">
+      <p>[1] T. Z. Zhao, V. Kumar, S. Levine, and C. Finn, “Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware,” in <i>Proc. Robotics: Science and Systems (RSS)</i>, 2023, doi: <a href="https://doi.org/10.15607/RSS.2023.XIX.016">10.15607/RSS.2023.XIX.016</a>.</p>
+      <p>[2] F. Reister, M. Grotz, and T. Asfour, “Combining Navigation and Manipulation Costs for Time-Efficient Robot Placement in Mobile Manipulation Tasks,” <i>IEEE Robot. Autom. Lett.</i>, vol. 7, no. 4, pp. 9913–9920, Oct. 2022, doi: <a href="https://doi.org/10.1109/LRA.2022.3191215">10.1109/LRA.2022.3191215</a>.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="band" style="padding-block:28px">
+  <div class="in">
+    <p style="margin:0"><b>Porter: person-directed cloth delivery</b> · Pallavi Mishra, Pranav Lavande, Shengxiang Jia · ROB-GY 6003 Foundations of Robotics, NYU Tandon School of Engineering · December 2026</p>
+  </div>
+</footer>
+
+</body>
+</html>
